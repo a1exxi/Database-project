@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Возврат билета · Кинотеатр{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Возврат билета</h1>
+        <p class="muted">Возврат по инициативе зрителя доступен не позднее чем за 1 час до начала сеанса</p>
+    </div>
+</div>
+
+<div class="grid-2">
+    <section class="card form-card">
+        <form method="get">
+            <div class="form-field">
+                <label for="code">Код билета (QR / штрихкод)</label>
+                <input type="text" id="code" name="code" value="{{ code }}" placeholder="BK-ORD-...-...">
+            </div>
+            <button class="btn btn-secondary" type="submit">Найти билет</button>
+        </form>
+
+        {% if ticket %}
+        <div class="ticket-info">
+            <h3>Билет {{ ticket.ticket_code }}</h3>
+            <p><strong>{{ ticket.title }}</strong> ({{ ticket.age_rating }})</p>
+            <p>{{ ticket.session_date|dt }} в {{ ticket.start_time|time5 }} · {{ ticket.hall_name }}</p>
+            <p>Ряд {{ ticket.row_number }}, место {{ ticket.seat_number }} ({{ ticket.category_name }})</p>
+            <p>Цена: {{ ticket.price_gross|money }}, скидка: {{ ticket.discount_amount|money }}, к возврату: <strong>{{ ticket.amount_net|money }}</strong></p>
+            <p>Статус: <span class="badge {{ ticket.status|status_class }}">{{ ticket.status }}</span></p>
+            <form method="post" onsubmit="return confirm('Оформить возврат билета {{ ticket.ticket_code }}?')">
+                <input type="hidden" name="code" value="{{ ticket.ticket_code }}">
+                <button class="btn btn-danger" type="submit" {{ 'disabled' if ticket.status not in ('продан', 'удержан') }}>Оформить возврат</button>
+            </form>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Последние билеты</h2>
+        <p class="muted small">Нажмите на код, чтобы открыть билет в форме возврата:</p>
+        {% set recent = recent_tickets if recent_tickets else [] %}
+        <div class="code-list">
+            {% for t in recent %}
+                <a href="{{ url_for('main.refund', code=t.ticket_code) }}" class="code-chip">{{ t.ticket_code }} <span class="badge {{ t.status|status_class }}">{{ t.status }}</span></a>
+            {% else %}
+                <span class="muted">Загрузите билеты в разделе «Билеты»</span>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

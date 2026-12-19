@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Отчёты и ЕАИС · Кинотеатр{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Отчёты по сборам, загрузке и ЕАИС</h1>
+        <p class="muted">Аналитика продаж за выбранный период</p>
+    </div>
+    <form method="get" class="inline-filter">
+        <input type="date" name="from" value="{{ date_from }}">
+        <input type="date" name="to" value="{{ date_to }}">
+        <button class="btn btn-secondary">Сформировать</button>
+    </form>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <h2>Сборы по фильмам</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Фильм</th><th>Билетов</th><th>Без скидки</th><th>Скидки</th><th>Итого</th></tr></thead>
+                <tbody>
+                    {% for r in by_movie %}
+                    <tr>
+                        <td>{{ r.title }} <span class="age-pill">{{ r.age_rating }}</span></td>
+                        <td>{{ r.tickets_cnt }}</td>
+                        <td>{{ r.gross|money }}</td>
+                        <td>{{ r.discount|money }}</td>
+                        <td><strong>{{ r.net|money }}</strong></td>
+                    </tr>
+                    {% else %}<tr><td colspan="5" class="muted">Нет данных за период</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Каналы продаж и продажи бара</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Канал</th><th>Заказов</th><th>Оплачено</th><th>Возвращено</th></tr></thead>
+                <tbody>
+                    {% for r in by_channel %}
+                    <tr><td>{{ r.channel }}</td><td>{{ r.orders_cnt }}</td><td>{{ r.paid|money }}</td><td>{{ r.refunded|money }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <h3 class="mt">Товары бара</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Товар</th><th>Кол-во</th><th>Сумма</th></tr></thead>
+                <tbody>
+                    {% for r in bar_sales %}
+                    <tr><td>{{ r.name }}</td><td>{{ r.qty }}</td><td>{{ r.total|money }}</td></tr>
+                    {% else %}<tr><td colspan="3" class="muted">Продаж бара за период нет</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<section class="card mt">
+    <h2>Загрузка залов (представление <code>v_session_occupancy</code>)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Дата</th><th>Время</th><th>Фильм</th><th>Зал</th><th>Формат</th><th>Продано / вместимость</th><th>Загрузка</th><th>Статус</th></tr></thead>
+            <tbody>
+                {% for r in occupancy %}
+                <tr>
+                    <td>{{ r.session_date|dt }}</td>
+                    <td>{{ r.start_time|time5 }}</td>
+                    <td>{{ r.movie_title }}</td>
+                    <td>{{ r.hall_name }}</td>
+                    <td>{{ r.format_name }}</td>
+                    <td>{{ r.sold_count }} / {{ r.capacity }}</td>
+                    <td>{{ r.occupancy_percent }}%</td>
+                    <td><span class="badge {{ r.session_status|status_class }}">{{ r.session_status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card mt">
+    <h2>Реестр билетов для ЕАИС (представление <code>v_eais_export</code>)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Код билета</th><th>Фильм / удостоверение</th><th>Сеанс</th><th>Место</th><th>Цена</th><th>Скидка</th><th>Итого</th><th>ЕАИС</th></tr></thead>
+            <tbody>
+                {% for r in eais %}
+                <tr>
+                    <td>{{ r.ticket_code }}</td>
+                    <td>{{ r.movie_title }}<br><span class="muted small">{{ r.rental_certificate }} · {{ r.age_rating }}</span></td>
+                    <td>{{ r.session_date|dt }} {{ r.start_time|time5 }}<br><span class="muted small">{{ r.hall_name }} · {{ r.format_name }}</span></td>
+                    <td>Ряд {{ r.row_number }}, место {{ r.seat_number }}<br><span class="muted small">{{ r.seat_category }}</span></td>
+                    <td>{{ r.price_gross|money }}</td>
+                    <td>{{ r.discount_amount|money }}</td>
+                    <td>{{ r.amount_paid|money }}</td>
+                    <td>{{ r.eais_sent_at|dt if r.eais_sent_at else 'ожидает' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card mt">
+    <h2>Проверка использования индекса (EXPLAIN ANALYZE)</h2>
+    <p class="muted small">Запрос поиска активного билета по паре «сеанс + место» использует частичный уникальный индекс <code>uq_tickets_active_seat</code>:</p>
+    <pre class="explain-block">{% for line in explain %}{{ line['QUERY PLAN'] }}
+{% endfor %}</pre>
+</section>
+{% endblock %}

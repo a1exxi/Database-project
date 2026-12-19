@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Продажа билетов · {{ session.title }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ session.title }} <span class="age-pill">{{ session.age_rating }}</span></h1>
+        <p class="muted">
+            {{ session.session_date|dt }} в {{ session.start_time|time5 }} ·
+            {{ session.hall_name }} · {{ session.format_name }}
+        </p>
+    </div>
+    <a href="{{ url_for('main.afisha') }}" class="btn btn-secondary">← К расписанию</a>
+</div>
+
+<div class="grid-sale">
+    <section class="card hall-card">
+        <div class="screen">ЭКРАН</div>
+        <div class="hall-legend">
+            <span><i class="seat-dot free"></i> Свободно</span>
+            <span><i class="seat-dot selected"></i> Выбрано</span>
+            <span><i class="seat-dot held"></i> Удержано</span>
+            <span><i class="seat-dot sold"></i> Продано</span>
+            <span><i class="seat-dot used"></i> Использовано</span>
+        </div>
+
+        <form method="post" id="sale-form">
+            {% set ns = namespace(row=0) %}
+            {% for seat in seats %}
+                {% if seat.row_number != ns.row %}
+                    {% if ns.row != 0 %}</div>{% endif %}
+                    <div class="seat-row">
+                        <span class="row-label">{{ seat.row_number }}</span>
+                        {% set ns.row = seat.row_number %}
+                {% endif %}
+                <button type="button"
+                        class="seat seat-{{ seat.ticket_status or 'free' }}"
+                        data-seat="{{ seat.id }}"
+                        data-price="{{ seat.price }}"
+                        {% if seat.ticket_status %}disabled title="{{ seat.ticket_status }} · {{ seat.ticket_code }}"{% endif %}>
+                    {{ seat.seat_number }}
+                </button>
+                {% if loop.last %}</div>{% endif %}
+            {% endfor %}
+
+            <div class="category-hints">
+                {% for st in seats|unique(attribute='category_name') %}
+                    <span>{{ st.category_name }} (коэф. {{ st.price_coefficient }})</span>
+                {% endfor %}
+            </div>
+        </form>
+    </section>
+
+    <section class="card checkout-card">
+        <h2>Оформление заказа</h2>
+        <div class="selected-info">
+            <div>Выбранные места: <strong id="selected-label">нет</strong></div>
+            <div class="total-line">Итого: <span id="selected-total">0 ₽</span></div>
+        </div>
+
+        <div class="form-field">
+            <label>Места в заказе</label>
+            <div id="seat-inputs"></div>
+        </div>
+        <div class="form-field">
+            <label for="order_number">Номер заказа</label>
+            <input form="sale-form" type="text" name="order_number" id="order_number" value="ORD-{{ session.session_date.strftime('%Y%m%d') }}-{{ session.id }}01" placeholder="ORD-YYYYMMDD-XXX">
+        </div>
+        <div class="form-field">
+            <label for="client_id">Клиент (влияет на возраст и льготы)</label>
+            <select form="sale-form" name="client_id" id="client_id">
+                <option value="">— без регистрации —</option>
+                {% for c in clients %}
+                    <option value="{{ c.id }}">{{ c.last_name }} {{ c.first_name }} ({{ c.phone }}){{ ' · льгота' if c.discount_status == 'подтверждена' }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="channel">Канал продажи</label>
+            <select form="sale-form" name="channel" id="channel">
+                <option value="касса">касса</option>
+                <option value="сайт">сайт</option>
+                <option value="приложение">приложение</option>
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="employee_id">Кассир</label>
+            <select form="sale-form" name="employee_id" id="employee_id">
+                <option value="">— онлайн (без кассира) —</option>
+                {% for e in employees %}
+                    <option value="{{ e.id }}">{{ e.last_name }} {{ e.first_name }} ({{ e.login }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="method">Способ оплаты</label>
+            <select form="sale-form" name="method" id="method">
+                <option value="карта">карта</option>
+                <option value="наличные">наличные</option>
+                <option value="СБП">СБП</option>
+            </select>
+        </div>
+        <div class="form-field">
+            <label for="card_mask">Маска карты (необязательно)</label>
+            <input form="sale-form" type="text" name="card_mask" id="card_mask" placeholder="4276 **** **** 9012">
+        </div>
+
+        <button form="sale-form" type="submit" class="btn btn-primary btn-block" id="pay-btn" disabled>Оплатить и выдать билеты</button>
+        <p class="muted small">Оплата выполняется одной транзакцией PostgreSQL через процедуру <code>sp_create_paid_order</code>. Скидки (льгота + 5% группе от 10 билетов) рассчитываются автоматически.</p>
+    </section>
+</div>
+{% endblock %}

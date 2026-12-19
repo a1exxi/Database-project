@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Главная · Кинотеатр «Горизонт»{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Главная</h1>
+        <p class="muted">Сводка по продажам, расписанию и загрузке залов на сегодня</p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('main.afisha') }}" class="btn btn-primary">Продать билет</a>
+        <a href="{{ url_for('main.admit') }}" class="btn btn-secondary">Проверить QR-код</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Выручка за сегодня</div>
+        <div class="kpi-value">{{ revenue|money }}</div>
+        <div class="kpi-hint">с учётом возвратов</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Билетов продано</div>
+        <div class="kpi-value">{{ tickets_today }}</div>
+        <div class="kpi-hint">по заказам за сегодня</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Сеансов сегодня</div>
+        <div class="kpi-value">{{ sessions_today }}</div>
+        <div class="kpi-hint">без учёта отменённых</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Средняя загрузка</div>
+        <div class="kpi-value">
+            {% set avg_load = hall_load|selectattr('occupancy_percent')|map(attribute='occupancy_percent')|list %}
+            {{ ((avg_load|sum / avg_load|length)|round(1) if avg_load|length else 0) }}%
+        </div>
+        <div class="kpi-hint">по сеансам текущего дня</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header">
+            <h2>Ближайшие сеансы</h2>
+            <a href="{{ url_for('main.afisha') }}" class="link">Вся афиша →</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Дата и время</th>
+                        <th>Фильм</th>
+                        <th>Зал / формат</th>
+                        <th>Заполнение</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in upcoming %}
+                    <tr>
+                        <td><strong>{{ s.session_date|dt }}</strong> {{ s.start_time|time5 }}</td>
+                        <td>{{ s.title }} <span class="age-pill">{{ s.age_rating }}</span></td>
+                        <td>{{ s.hall_name }} · {{ s.format_name }}</td>
+                        <td>
+                            <div class="progress">
+                                <div class="progress-bar" style="width: {{ [100, (s.sold * 100 / s.capacity)|round(0)]|min }}%"></div>
+                            </div>
+                            <span class="muted small">{{ s.sold }} / {{ s.capacity }}</span>
+                        </td>
+                        <td><a href="{{ url_for('main.sale', session_id=s.id) }}" class="btn btn-sm btn-primary">Схема зала</a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="muted">Нет запланированных сеансов</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2>Загрузка залов сегодня</h2>
+            <a href="{{ url_for('main.reports') }}" class="link">Отчёты →</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Время</th>
+                        <th>Фильм / зал</th>
+                        <th>Статус</th>
+                        <th>Занято</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in hall_load %}
+                    <tr>
+                        <td><strong>{{ row.start_time|time5 }}</strong></td>
+                        <td>{{ row.movie_title }}<br><span class="muted small">{{ row.hall_name }} · {{ row.format_name }}</span></td>
+                        <td><span class="badge {{ row.session_status|status_class }}">{{ row.session_status }}</span></td>
+                        <td>{{ row.sold_count }} / {{ row.capacity }} ({{ row.occupancy_percent }}%)</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="muted">Сеансов на сегодня нет</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

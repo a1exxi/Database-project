@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Афиша и продажа · Кинотеатр{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Афиша и расписание</h1>
+        <p class="muted">Выберите сеанс, чтобы открыть схему зала и оформить продажу</p>
+    </div>
+    <form method="get" class="inline-filter">
+        <label>Начиная с даты:</label>
+        <input type="date" name="date" value="{{ selected_date }}">
+        <button class="btn btn-secondary">Показать</button>
+    </form>
+</div>
+
+<div class="session-grid">
+    {% for s in sessions %}
+    <article class="session-card">
+        <div class="session-poster" style="background-image: url('{{ s.poster_url }}')">
+            <span class="age-pill age-lg">{{ s.age_rating }}</span>
+            <span class="format-pill">{{ s.format_name }}</span>
+        </div>
+        <div class="session-body">
+            <div class="session-time">
+                {{ s.session_date|dt }} · {{ s.start_time|time5 }}–{{ s.end_time|time5 }}
+            </div>
+            <h3>{{ s.title }}</h3>
+            <div class="muted small">{{ s.hall_name }} · {{ s.duration_min }} мин</div>
+            <p class="session-desc">{{ s.description }}</p>
+            <div class="session-footer">
+                <div>
+                    <div class="price">{{ (s.base_price + s.price_surcharge)|money }}</div>
+                    <div class="muted small">занято {{ s.sold }} / {{ s.capacity }}</div>
+                </div>
+                <div class="session-btns">
+                    <form method="post" action="{{ url_for('main.cancel_session', session_id=s.id) }}" class="inline-form" onsubmit="return confirm('Отменить сеанс и вернуть деньги по всем билетам?')">
+                        <button class="btn btn-sm btn-ghost" title="Отменить сеанс">Отменить</button>
+                    </form>
+                    <a href="{{ url_for('main.sale', session_id=s.id) }}" class="btn btn-sm btn-primary">Выбрать места</a>
+                </div>
+            </div>
+        </div>
+    </article>
+    {% else %}
+    <div class="card muted">На выбранную дату сеансов не найдено.</div>
+    {% endfor %}
+</div>
+{% endblock %}

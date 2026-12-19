@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Кинотеатр «Горизонт»{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <a href="{{ url_for('main.index') }}" class="brand">
+            <span class="brand-mark">▶</span>
+            <div>
+                <div class="brand-title">Кинотеатр</div>
+                <div class="brand-sub">«Горизонт» · Панель управления</div>
+            </div>
+        </a>
+        <nav class="nav">
+            <div class="nav-group-title">Операции</div>
+            <a href="{{ url_for('main.index') }}" class="nav-link {{ 'active' if request.endpoint == 'main.index' }}">Главная</a>
+            <a href="{{ url_for('main.afisha') }}" class="nav-link {{ 'active' if request.endpoint in ('main.afisha', 'main.sale') }}">Афиша и продажа</a>
+            <a href="{{ url_for('main.refund') }}" class="nav-link {{ 'active' if request.endpoint == 'main.refund' }}">Возврат билета</a>
+            <a href="{{ url_for('main.admit') }}" class="nav-link {{ 'active' if request.endpoint == 'main.admit' }}">Контроль прохода</a>
+            <a href="{{ url_for('main.reports') }}" class="nav-link {{ 'active' if request.endpoint == 'main.reports' }}">Отчёты и ЕАИС</a>
+
+            {% for group, items in nav_groups.items() %}
+                <div class="nav-group-title">{{ group }}</div>
+                {% for name, meta in items %}
+                    <a href="{{ url_for('crud.list_view', table=name) }}"
+                       class="nav-link {{ 'active' if request.view_args and request.view_args.get('table') == name }}">
+                        {{ meta.title }}
+                    </a>
+                {% endfor %}
+            {% endfor %}
+        </nav>
+    </aside>
+
+    <main class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alerts">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            <span class="alert-icon">{{ '✓' if category == 'success' else '!' }}</span>
+                            <div>{{ message }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }} · Кинотеатр{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ meta.title }}</h1>
+        <p class="muted">Всего записей: {{ total }} · Просмотр, добавление, изменение и удаление</p>
+    </div>
+    <a href="{{ url_for('crud.create_view', table=table) }}" class="btn btn-primary">+ Добавить</a>
+</div>
+
+{% if meta.search_cols %}
+<form method="get" class="toolbar card">
+    <input type="search" name="q" value="{{ q }}" placeholder="Поиск по таблице {{ meta.title|lower }}…" class="search-input">
+    <button type="submit" class="btn btn-secondary">Найти</button>
+    {% if q %}<a href="{{ url_for('crud.list_view', table=table) }}" class="btn btn-ghost">Сбросить</a>{% endif %}
+</form>
+{% endif %}
+
+<section class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    {% for col in cols %}<th>{{ col.label }}</th>{% endfor %}
+                    <th class="actions-col">Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    {% for col in cols %}
+                        {% set val = row[col.key] %}
+                        <td>
+                            {% if col.kind == 'bool' %}
+                                {{ 'Да' if val else 'Нет' }}
+                            {% elif col.raw == 'status' or col.raw == 'discount_status' or col.raw == 'operation' %}
+                                <span class="badge {{ val|status_class }}">{{ val }}</span>
+                            {% elif col.kind == 'decimal' or col.raw in ('salary', 'price', 'amount', 'total_net', 'total_gross', 'total_discount', 'unit_price', 'base_price', 'price_gross', 'discount_amount', 'price_surcharge') %}
+                                {{ val|money }}
+                            {% elif col.kind == 'date' or col.raw in ('session_date', 'birth_date', 'hired_on', 'rental_start', 'rental_end', 'discount_valid_until') %}
+                                {{ val|dt }}
+                            {% elif col.kind == 'datetime' or col.raw.endswith('_at') %}
+                                {{ val|dt }}
+                            {% elif col.kind == 'time' %}
+                                {{ val|time5 }}
+                            {% elif val is none %}
+                                <span class="muted">—</span>
+                            {% else %}
+                                {{ val }}
+                            {% endif %}
+                        </td>
+                    {% endfor %}
+                    <td class="actions-col">
+                        {% if table == 'sessions' and row.status == 'запланирован' %}
+                            <a href="{{ url_for('main.sale', session_id=row.id) }}" class="btn btn-sm btn-ghost">Продать</a>
+                            <form method="post" action="{{ url_for('main.cancel_session', session_id=row.id) }}" class="inline-form" onsubmit="return confirm('Отменить сеанс и вернуть деньги по всем проданным билетам?')">
+                                <button class="btn btn-sm btn-ghost">Отменить</button>
+                            </form>
+                        {% endif %}
+                        {% if table == 'tickets' %}
+                            <a href="{{ url_for('main.refund', code=row.ticket_code) }}" class="btn btn-sm btn-ghost">Билет</a>
+                        {% endif %}
+                        <a href="{{ url_for('crud.edit_view', table=table, pk=row|pk_args(meta)) }}" class="btn btn-sm btn-secondary">Изменить</a>
+                        <form method="post" action="{{ url_for('crud.delete_view', table=table, pk=row|pk_args(meta)) }}" class="inline-form" onsubmit="return confirm('Удалить запись? Действие необратимо.')">
+                            <button class="btn btn-sm btn-danger">Удалить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ cols|length + 1 }}" class="muted empty-cell">Записей пока нет. Нажмите «Добавить», чтобы создать первую.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pages > 1 %}
+    <div class="pagination">
+        {% for p in range(1, pages + 1) %}
+            <a href="{{ url_for('crud.list_view', table=table, page=p, q=q) }}" class="page-link {{ 'active' if p == page }}">{{ p }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

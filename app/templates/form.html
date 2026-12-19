@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Добавление' if is_new else 'Редактирование' }}: {{ meta.singular|lower }} · Кинотеатр{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ 'Добавление' if is_new else 'Редактирование' }}: {{ meta.singular|lower }}</h1>
+        <p class="muted">
+            <a href="{{ url_for('crud.list_view', table=table) }}">{{ meta.title }}</a>
+            {% if not is_new %} · запись #{{ pk_value }}{% endif %}
+        </p>
+    </div>
+</div>
+
+<form method="post" class="card form-card">
+    <div class="form-grid">
+        {% for field in meta.fields %}
+            {% set val = record.get(field.name) %}
+            <div class="form-field {{ 'span-2' if field.kind in ('textarea',) else '' }}">
+                <label for="f_{{ field.name }}">
+                    {{ field.label }}
+                    {% if field.required and field.kind != 'readonly' %}<span class="req">*</span>{% endif %}
+                </label>
+
+                {% if field.kind == 'readonly' %}
+                    <input type="text" value="{{ val if val is not none else 'Сформируется автоматически' }}" disabled>
+                {% elif field.kind == 'fk' %}
+                    <select id="f_{{ field.name }}" name="{{ field.name }}" {{ 'required' if field.required }}>
+                        {% if not field.required %}<option value="">— не выбрано —</option>{% endif %}
+                        {% for opt in fk_map[field.name] %}
+                            <option value="{{ opt.value }}" {{ 'selected' if val|string == opt.value|string }}>{{ opt.label }}</option>
+                        {% endfor %}
+                    </select>
+                {% elif field.kind == 'select' %}
+                    <select id="f_{{ field.name }}" name="{{ field.name }}" {{ 'required' if field.required }}>
+                        {% for opt in field.options %}
+                            <option value="{{ opt }}" {{ 'selected' if val == opt or (val is none and field.default == opt) }}>{{ opt }}</option>
+                        {% endfor %}
+                    </select>
+                {% elif field.kind == 'bool' %}
+                    <label class="checkbox-row">
+                        <input type="checkbox" name="{{ field.name }}" {{ 'checked' if val in (True, 'on', 'true', '1', 1) }}>
+                        <span>{{ field.label }}</span>
+                    </label>
+                {% elif field.kind == 'textarea' %}
+                    <textarea id="f_{{ field.name }}" name="{{ field.name }}" rows="4">{{ val or '' }}</textarea>
+                {% elif field.kind == 'datetime' %}
+                    {% set dt_val = val.strftime('%Y-%m-%dT%H:%M') if val and val.strftime else (val[:16] if val else '') %}
+                    <input type="datetime-local" id="f_{{ field.name }}" name="{{ field.name }}" value="{{ dt_val }}">
+                {% else %}
+                    {% set step = '0.01' if field.kind == 'decimal' else ('1' if field.kind == 'int' else None) %}
+                    <input type="{{ field.kind if field.kind in ('date', 'time', 'int', 'decimal') else 'text' }}"
+                           {% if step %}step="{{ step }}"{% endif %}
+                           id="f_{{ field.name }}" name="{{ field.name }}"
+                           value="{{ val if val is not none else '' }}"
+                           placeholder="{{ field.placeholder or '' }}"
+                           {{ 'required' if field.required }}>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+        <a href="{{ url_for('crud.list_view', table=table) }}" class="btn btn-secondary">Отмена</a>
+    </div>
+</form>
+{% endblock %}

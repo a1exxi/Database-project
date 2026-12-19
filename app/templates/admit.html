@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Контроль прохода · Кинотеатр{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Контроль билетов на входе</h1>
+        <p class="muted">Сканирование кода билета и отметка о проходе зрителя (процедура <code>sp_admit_ticket</code>)</p>
+    </div>
+</div>
+
+<div class="grid-2">
+    <section class="card form-card">
+        <form method="post">
+            <div class="form-field">
+                <label for="code">Отсканируйте QR-код или введите код билета</label>
+                <input type="text" id="code" name="code" value="{{ code }}" placeholder="BK-..." autofocus>
+            </div>
+            <button class="btn btn-primary" type="submit">Проверить и пропустить</button>
+        </form>
+
+        {% if ticket %}
+        <div class="ticket-info">
+            <h3>Билет {{ ticket.ticket_code }}</h3>
+            <p><strong>{{ ticket.title }}</strong> ({{ ticket.age_rating }})</p>
+            <p>Дата сеанса: {{ ticket.session_date|dt }} в {{ ticket.start_time|time5 }}</p>
+            <p>{{ ticket.hall_name }} · ряд {{ ticket.row_number }}, место {{ ticket.seat_number }}</p>
+            <p>Статус: <span class="badge {{ ticket.status|status_class }}">{{ ticket.status }}</span></p>
+            {% if ticket.entered_at %}<p class="muted small">Проход отмечен: {{ ticket.entered_at|dt }}</p>{% endif %}
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
