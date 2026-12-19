@@ -176,6 +176,9 @@ BEGIN
         (v_order, 1, 1, 350.00),
         (v_order, 3, 2, 180.00);
     PERFORM fn_recalc_order_totals(v_order);
+    INSERT INTO payments (order_id, paid_at, amount, method, operation, status)
+    SELECT v_order, now(), SUM(quantity * unit_price), 'СБП', 'оплата', 'успешно'
+      FROM order_items WHERE order_id = v_order;
 
     SELECT array_agg(id) INTO v_seats FROM seats
      WHERE hall_id = 1 AND row_number = 1 AND seat_number IN (1, 2);

@@ -22,6 +22,9 @@ def dashboard_data():
             SELECT id FROM orders WHERE created_at::date = CURRENT_DATE
         )
     """)
+    tickets_active_all = fetch_one("""
+        SELECT COUNT(*) AS cnt FROM tickets WHERE status IN ('продан', 'использован')
+    """)
     sessions_today = fetch_one("""
         SELECT COUNT(*) AS cnt FROM sessions
         WHERE session_date = CURRENT_DATE AND status <> 'отменён'
@@ -49,6 +52,7 @@ def dashboard_data():
     return {
         "revenue": (today["gross"] or 0) - (today["refunded"] or 0),
         "tickets_today": tickets_today["cnt"],
+        "tickets_active_all": tickets_active_all["cnt"],
         "sessions_today": sessions_today["cnt"],
         "upcoming": upcoming,
         "hall_load": hall_load,
@@ -156,6 +160,7 @@ def get_reports(date_from, date_to):
         FROM orders o
         LEFT JOIN payments p ON p.order_id = o.id AND p.status = 'успешно'
         WHERE o.created_at::date BETWEEN %s AND %s
+          AND o.status IN ('оплачен', 'выполнен', 'возвращён')
         GROUP BY o.channel
         ORDER BY o.channel
     """, (date_from, date_to))
@@ -165,7 +170,7 @@ def get_reports(date_from, date_to):
         FROM order_items oi
         JOIN orders o ON o.id = oi.order_id
         JOIN bar_products bp ON bp.id = oi.product_id
-        WHERE o.status NOT IN ('отменён', 'возвращён')
+        WHERE o.status IN ('оплачен', 'выполнен')
           AND o.created_at::date BETWEEN %s AND %s
         GROUP BY bp.id, bp.name, bp.category
         ORDER BY total DESC
@@ -177,11 +182,35 @@ def get_reports(date_from, date_to):
         ORDER BY session_date, start_time
     """, (date_from, date_to))
 
+    balance = fetch_one("""
+        SELECT
+            (SELECT COALESCE(SUM(t.price_gross - t.discount_amount), 0)
+               FROM tickets t JOIN orders o ON o.id = t.order_id
+              WHERE t.status IN ('продан', 'использован')
+                AND o.created_at::date BETWEEN %(f)s AND %(t)s) AS tickets_net,
+            (SELECT COALESCE(SUM(oi.quantity * oi.unit_price), 0)
+               FROM order_items oi JOIN orders o ON o.id = oi.order_id
+              WHERE o.status IN ('оплачен', 'выполнен')
+                AND o.created_at::date BETWEEN %(f)s AND %(t)s) AS bar_net,
+            (SELECT COALESCE(SUM(p.amount) FILTER (WHERE p.operation = 'оплата'), 0)
+               FROM payments p JOIN orders o ON o.id = p.order_id
+              WHERE p.status = 'успешно' AND o.created_at::date BETWEEN %(f)s AND %(t)s) AS paid_total,
+            (SELECT COALESCE(SUM(p.amount) FILTER (WHERE p.operation = 'возврат'), 0)
+               FROM payments p JOIN orders o ON o.id = p.order_id
+              WHERE p.status = 'успешно' AND o.created_at::date BETWEEN %(f)s AND %(t)s) AS refunded_total
+    """, {"f": date_from, "t": date_to})
+    sales_net = balance["tickets_net"] + balance["bar_net"]
+    payments_net = balance["paid_total"] - balance["refunded_total"]
+    balance["sales_net"] = sales_net
+    balance["payments_net"] = payments_net
+    balance["diff"] = sales_net - payments_net
+
     return {
         "by_movie": by_movie,
         "by_channel": by_channel,
         "bar_sales": bar_sales,
         "occupancy": occupancy,
+        "balance": balance,
     }
 
 

@@ -13,7 +13,40 @@
     </form>
 </div>
 
-<div class="grid-2">
+<section class="card balance-card">
+    <div class="card-header">
+        <h2>Сверка баланса: продажи vs платежи</h2>
+        {% if balance.diff == 0 %}
+            <span class="badge badge-green">✓ Баланс сходится до копейки</span>
+        {% else %}
+            <span class="badge badge-red">Расхождение: {{ balance.diff|money }}</span>
+        {% endif %}
+    </div>
+    <div class="balance-grid">
+        <div class="balance-item">
+            <div class="muted small">Билеты (без учёта возвращённых)</div>
+            <strong>{{ balance.tickets_net|money }}</strong>
+        </div>
+        <div class="balance-plus">+</div>
+        <div class="balance-item">
+            <div class="muted small">Товары бара (оплаченные заказы)</div>
+            <strong>{{ balance.bar_net|money }}</strong>
+        </div>
+        <div class="balance-plus">=</div>
+        <div class="balance-item">
+            <div class="muted small">Итого продажи</div>
+            <strong>{{ balance.sales_net|money }}</strong>
+        </div>
+        <div class="balance-plus">|</div>
+        <div class="balance-item">
+            <div class="muted small">Оплачено − Возвращено</div>
+            <strong>{{ balance.paid_total|money }} − {{ balance.refunded_total|money }} = {{ balance.payments_net|money }}</strong>
+        </div>
+    </div>
+    <p class="muted small">Неоплаченные заказы-удержания (статус «создан») в финансовые поступления и продажи бара не входят.</p>
+</section>
+
+<div class="grid-2 mt">
     <section class="card">
         <h2>Сборы по фильмам</h2>
         <div class="table-wrap">
