@@ -315,13 +315,22 @@ def build():
             for r in p.runs:
                 if "Автоматизация учёта групповой поездки" in r.text:
                     r.text = r.text.replace("Автоматизация учёта групповой поездки", "Автоматизация учёта кинотеатра")
+        if p.text.strip() == "студент группы _______________":
+            for r in p.runs:
+                r.text = ""
+            p.runs[0].text = "Алексеев Илья Александрович,"
         if p.text.strip() == "________________________________":
-            p.add_run("Алексеев Илья").font.name = "Times New Roman"
+            for r in p.runs:
+                r.text = ""
+            p.runs[0].text = "Костылев Георгий Дмитриевич"
 
-    # Нумерация страниц в нижнем колонтитуле
+    # Нумерация страниц в нижнем колонтитуле (убираем старое поле из шаблона, чтобы не дублировалось)
     section = doc.sections[0]
     section.different_first_page_header_footer = True
     footer_p = section.footer.paragraphs[0]
+    for child in list(footer_p._p):
+        if child.tag != qn("w:pPr"):
+            footer_p._p.remove(child)
     footer_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = footer_p.add_run()
     fldChar1 = OxmlElement("w:fldChar")
