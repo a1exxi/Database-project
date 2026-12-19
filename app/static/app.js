@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
             input.type = 'hidden';
             input.name = 'seat_ids';
             input.value = id;
+            input.setAttribute('form', 'sale-form');
             inputsEl.appendChild(input);
             total += price;
             labels.push(`${btn.closest('.seat-row').querySelector('.row-label').textContent} ряд, место ${btn.textContent}`);
@@ -44,4 +45,20 @@ document.addEventListener('DOMContentLoaded', () => {
             refresh();
         });
     });
+
+    refresh();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const statusSel = document.getElementById('f_discount_status');
+    const untilInput = document.getElementById('f_discount_valid_until');
+    if (statusSel && untilInput) {
+        statusSel.addEventListener('change', () => {
+            if (statusSel.value === 'подтверждена' && !untilInput.value) {
+                const d = new Date();
+                d.setFullYear(d.getFullYear() + 1);
+                untilInput.value = d.toISOString().slice(0, 10);
+            }
+        });
+    }
 });

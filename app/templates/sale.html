@@ -33,10 +33,10 @@
                         {% set ns.row = seat.row_number %}
                 {% endif %}
                 <button type="button"
-                        class="seat seat-{{ seat.ticket_status or 'free' }}"
+                        class="seat seat-{{ seat.ticket_status or 'free' }} {{ 'selected' if seat.id|string in selected }}"
                         data-seat="{{ seat.id }}"
                         data-price="{{ seat.price }}"
-                        {% if seat.ticket_status %}disabled title="{{ seat.ticket_status }} · {{ seat.ticket_code }}"{% endif %}>
+                        {% if seat.ticket_status or session_closed %}disabled title="{{ seat.ticket_status or 'Сеанс уже начался' }} · {{ seat.ticket_code or '' }}"{% endif %}>
                     {{ seat.seat_number }}
                 </button>
                 {% if loop.last %}</div>{% endif %}
@@ -61,9 +61,12 @@
             <label>Места в заказе</label>
             <div id="seat-inputs"></div>
         </div>
+        {% if session_closed %}
+        <div class="alert alert-error">Продажа билетов по этому сеансу закрыта: сеанс уже начался. Выберите будущий сеанс в <a href="{{ url_for('main.afisha') }}">афише</a>.</div>
+        {% endif %}
         <div class="form-field">
             <label for="order_number">Номер заказа</label>
-            <input form="sale-form" type="text" name="order_number" id="order_number" value="ORD-{{ session.session_date.strftime('%Y%m%d') }}-{{ session.id }}01" placeholder="ORD-YYYYMMDD-XXX">
+            <input form="sale-form" type="text" name="order_number" id="order_number" value="{{ order_number }}" placeholder="ORD-YYYYMMDD-XXX">
         </div>
         <div class="form-field">
             <label for="client_id">Клиент (влияет на возраст и льготы)</label>

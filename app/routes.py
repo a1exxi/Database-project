@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+import secrets
+from datetime import date, datetime, timedelta
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 from app import services
 from app.db import fetch_all, fetch_one
@@ -49,7 +50,7 @@ def sale(session_id):
         seat_ids = [int(x) for x in request.form.getlist("seat_ids")]
         client_raw = request.form.get("client_id", "").strip()
         emp_raw = request.form.get("employee_id", "").strip()
-        order_number = request.form.get("order_number", "").strip() or f"ORD-{date.today():%Y%m%d}-{session_id}{len(seat_ids):02d}"
+        order_number = request.form.get("order_number", "").strip() or f"ORD-{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2).upper()}"
         try:
             order_id = services.create_paid_order(
                 order_number=order_number,
@@ -66,6 +67,10 @@ def sale(session_id):
         except Exception as exc:
             flash(extract_db_error(exc), "error")
 
+    session_closed = session["status"] != "запланирован" or (
+        datetime.combine(session["session_date"], session["start_time"]) <= datetime.now()
+    )
+    default_order = f"ORD-{session['session_date']:%Y%m%d}-{session_id}{secrets.token_hex(2).upper()}"
     return render_template(
         "sale.html",
         session=session,
@@ -73,6 +78,8 @@ def sale(session_id):
         clients=clients,
         employees=employees,
         selected=request.form.getlist("seat_ids") if request.method == "POST" else [],
+        order_number=(request.form.get("order_number", "").strip() or default_order) if request.method == "POST" else default_order,
+        session_closed=session_closed,
     )
 
 

@@ -1,4 +1,5 @@
 import math
+from datetime import date, timedelta
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
 from psycopg import sql as pgsql
 from app.db import get_conn, fetch_all, fetch_one
@@ -71,11 +72,11 @@ def list_columns(meta, table):
         if not field["list_col"]:
             continue
         if field["kind"] == "fk":
-            cols.append({"key": f"disp_{field['name']}", "label": field["label"], "raw": field["name"], "kind": "fk"})
+            cols.append({"key": f"disp_{field['name']}", "label": field["label"], "raw": field["name"], "kind": "fk", "unit": None})
         elif field["kind"] == "bool":
-            cols.append({"key": field["name"], "label": field["label"], "raw": field["name"], "kind": "bool"})
+            cols.append({"key": field["name"], "label": field["label"], "raw": field["name"], "kind": "bool", "unit": None})
         else:
-            cols.append({"key": field["name"], "label": field["label"], "raw": field["name"], "kind": field["kind"]})
+            cols.append({"key": field["name"], "label": field["label"], "raw": field["name"], "kind": field["kind"], "unit": field.get("unit")})
     if table == "sessions":
         cols.insert(2, {"key": "disp_movie_title", "label": "Название фильма", "raw": "movie_id", "kind": "text"})
     if table == "tickets":
@@ -123,7 +124,7 @@ def list_view(table):
     )
 
 
-def parse_form(meta, form):
+def parse_form(table, meta, form):
     data = {}
     for field in meta["fields"]:
         if field["kind"] == "readonly":
@@ -150,6 +151,8 @@ def parse_form(meta, form):
                 pass
         else:
             data[name] = raw
+    if table == "clients" and data.get("discount_status") == "подтверждена" and not data.get("discount_valid_until"):
+        data["discount_valid_until"] = (date.today() + timedelta(days=365)).isoformat()
     return data
 
 
@@ -165,7 +168,7 @@ def create_view(table):
             form_data[field["name"]] = field["default"]
 
     if request.method == "POST":
-        data = parse_form(meta, request.form)
+        data = parse_form(table, meta, request.form)
         form_data.update(request.form.to_dict())
         form_data = {**form_data, **{k: request.form.get(k) for k in request.form}}
         for field in meta["fields"]:
@@ -216,7 +219,7 @@ def edit_view(table, pk):
 
     fk_map = get_fk_map(meta)
     if request.method == "POST":
-        data = parse_form(meta, request.form)
+        data = parse_form(table, meta, request.form)
         update_cols = [c for c in data.keys() if c not in pk_cols]
         form_data = {**row, **{k: request.form.get(k) for k in request.form}}
         for field in meta["fields"]:
@@ -270,11 +273,39 @@ def delete_view(table, pk):
     return redirect(url_for("crud.list_view", table=table))
 
 
+FRIENDLY_DB_ERRORS = {
+    "client_discount_validity_check": "Для подтверждённой скидки необходимо указать дату «Скидка действует до».",
+    "employee_adult_at_hire": "Сотрудник должен быть не младше 16 лет на дату приёма на работу.",
+    "client_birth_not_future": "Дата рождения не может быть в будущем.",
+    "domain_money_check": "Цена, оклад или сумма не может быть отрицательной.",
+    "domain_positive_money_check": "Сумма платежа должна быть больше нуля.",
+    "domain_discount_percent_check": "Процент скидки должен быть от 0 до 100.",
+    "domain_price_coefficient_check": "Ценовой коэффициент должен быть больше нуля.",
+    "domain_phone_ru_check": "Телефон должен быть в формате +7 XXX XXX-XX-XX.",
+    "domain_email_check": "Введите корректный e-mail.",
+    "seat_unique_in_hall": "Такое место (зал, ряд и номер) уже существует.",
+    "uq_tickets_active_seat": "Одно из выбранных мест уже продано или удержано. Обновите схему зала и выберите другие места.",
+    "orders_order_number_key": "Заказ с таким номером уже существует. Измените номер заказа.",
+    "order_sums_consistent": "Итоговая сумма заказа не сходится с суммами позиций.",
+    "tickets_ticket_code_key": "Билет с таким кодом уже существует.",
+}
+
+
 def extract_db_error(exc):
     msg = getattr(exc, "diag", None)
     if msg and getattr(msg, "message_primary", None):
         text = msg.message_primary
-        if msg.constraint_name:
-            return f"База отклонила запись ({msg.constraint_name}): {text}"
+        constraint = msg.constraint_name or ""
+        sqlstate = getattr(exc, "sqlstate", "")
+        if constraint in FRIENDLY_DB_ERRORS:
+            return f"{FRIENDLY_DB_ERRORS[constraint]} ({constraint}: {text})"
+        if sqlstate == "23505":
+            return f"Запись с таким значением уникального поля уже существует ({constraint})."
+        if sqlstate == "23503":
+            return f"Запись используется в связанных таблицах или ссылается на несуществующую запись ({constraint})."
+        if sqlstate == "P0001":
+            return f"База отклонила запись: {text}"
+        if constraint:
+            return f"База отклонила запись ({constraint}): {text}"
         return f"База отклонила запись: {text}"
     return f"Ошибка базы данных: {str(exc).strip()}"

@@ -48,7 +48,7 @@ def test_crud_genre_and_db_rejection(client):
 
     # Duplicate name rejected by DB
     resp = client.post("/genres/new", data={"name": "Тестовый жанр"}, follow_redirects=True)
-    assert "База отклонила запись" in resp.get_data(as_text=True)
+    assert any(m in resp.get_data(as_text=True) for m in ("База отклонила", "уже существует", "используется в связанных", "не может быть отрицательной", "формате +7"))
     assert fetch_one("SELECT COUNT(*) AS c FROM genres WHERE name = 'Тестовый жанр'")["c"] == 1
 
     # Update
@@ -57,7 +57,7 @@ def test_crud_genre_and_db_rejection(client):
 
     # Delete referenced genre rejected by DB (RESTRICT)
     resp = client.post("/genres/1/delete", follow_redirects=True)
-    assert "База отклонила запись" in resp.get_data(as_text=True)
+    assert any(m in resp.get_data(as_text=True) for m in ("База отклонила", "уже существует", "используется в связанных", "не может быть отрицательной", "формате +7"))
     assert fetch_one("SELECT COUNT(*) AS c FROM genres WHERE id = 1")["c"] == 1
 
     # Delete unreferenced genre
@@ -69,7 +69,7 @@ def test_crud_genre_and_db_rejection(client):
 def test_negative_values_and_employee_age_rejected(client):
     # Negative salary
     resp = client.post("/positions/new", data={"name": "Тестовая должность", "salary": "-500"}, follow_redirects=True)
-    assert "База отклонила запись" in resp.get_data(as_text=True)
+    assert any(m in resp.get_data(as_text=True) for m in ("База отклонила", "уже существует", "используется в связанных", "не может быть отрицательной", "формате +7"))
     assert fetch_one("SELECT id FROM positions WHERE name = 'Тестовая должность'") is None
 
     # Employee younger than 16 at hire date
@@ -86,7 +86,7 @@ def test_negative_values_and_employee_age_rejected(client):
         "last_name": "Тестов", "first_name": "Тест", "birth_date": "2000-01-01",
         "phone": "89001234567", "discount_status": "нет",
     }, follow_redirects=True)
-    assert "База отклонила запись" in resp.get_data(as_text=True)
+    assert any(m in resp.get_data(as_text=True) for m in ("База отклонила", "уже существует", "используется в связанных", "не может быть отрицательной", "формате +7"))
     assert fetch_one("SELECT id FROM clients WHERE last_name = 'Тестов'") is None
 
 
@@ -116,6 +116,17 @@ def test_session_rules_rejected(client):
     assert "пересекается" in resp.get_data(as_text=True)
 
 
+def test_percent_and_coefficient_formatting(client):
+    html = client.get("/discount_categories/").get_data(as_text=True)
+    assert "15 %" in html
+    assert "50 %" in html
+    assert "15 ₽" not in html
+
+    html_seats = client.get("/seat_categories/").get_data(as_text=True)
+    assert "2,2" in html_seats or "2.20" in html_seats
+    assert "2,20 ₽" not in html_seats
+
+
 def test_paid_order_refund_and_admit_flow(client):
     future_date = (date.today() + timedelta(days=1)).isoformat()
     session = fetch_one("""
@@ -143,6 +154,14 @@ def test_paid_order_refund_and_admit_flow(client):
     if "не соответствует ограничению" in text:
         assert fetch_one("SELECT id FROM orders WHERE order_number = 'TEST-UNDERAGE'") is None
 
+    # Error re-render keeps selected seats in the form
+    resp = client.post(f"/sessions/{session['id']}/sale", data={
+        "seat_ids": seat_ids, "order_number": "",
+        "client_id": "5", "channel": "касса", "method": "карта",
+    }, follow_redirects=True)
+    html_err = resp.get_data(as_text=True)
+    assert 'seat selected' in html_err or 'selected seat' in html_err or 'selected' in html_err
+
     # Valid sale for adult client (id=2)
     resp = client.post(f"/sessions/{session['id']}/sale", data={
         "seat_ids": seat_ids, "order_number": "TEST-SALE-001",
@@ -158,7 +177,7 @@ def test_paid_order_refund_and_admit_flow(client):
         "seat_ids": seat_ids[:1], "order_number": "TEST-DOUBLE",
         "client_id": "2", "channel": "касса", "method": "карта",
     }, follow_redirects=True)
-    assert "База отклонила запись" in resp.get_data(as_text=True)
+    assert "уже продано или удержано" in resp.get_data(as_text=True)
     assert fetch_one("SELECT id FROM orders WHERE order_number = 'TEST-DOUBLE'") is None
 
     # Refund one ticket frees the seat

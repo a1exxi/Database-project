@@ -3,6 +3,11 @@ from app.db import get_conn, fetch_all, fetch_one
 
 
 def dashboard_data():
+    try:
+        with get_conn() as conn:
+            conn.execute("CALL sp_expire_unpaid_orders()")
+    except Exception:
+        pass
     today = fetch_one("""
         SELECT
             COALESCE(SUM(amount) FILTER (WHERE operation = 'оплата'), 0) AS gross,
@@ -185,7 +190,8 @@ def explain_index_demo():
         EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
         SELECT t.id, t.ticket_code, t.status
         FROM tickets t
-        WHERE t.session_id = 6 AND t.seat_id = 12
+        WHERE t.session_id = (SELECT id FROM sessions ORDER BY id LIMIT 1)
+          AND t.seat_id = (SELECT id FROM seats ORDER BY id LIMIT 1)
           AND t.status IN ('удержан', 'продан', 'использован')
     """)
 

@@ -47,7 +47,11 @@ def main():
         conn.execute("CREATE DATABASE cinema ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'ru-RU' TEMPLATE template0")
     print("База данных cinema создана.")
 
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute("ALTER DATABASE cinema SET TIME ZONE 'Asia/Yekaterinburg'")
+
     with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("SET TIME ZONE 'Asia/Yekaterinburg'")
         for name in ["01_schema.sql", "02_functions.sql", "03_seed.sql"]:
             path = os.path.join(ROOT, "sql", name)
             with open(path, encoding="utf-8") as f:

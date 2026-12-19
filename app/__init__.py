@@ -14,9 +14,19 @@ def format_money(value):
         return str(value)
 
 
+def format_number_ru(value):
+    if value is None:
+        return "—"
+    d = Decimal(str(value))
+    s = f"{d:f}".rstrip("0").rstrip(".") if "." in f"{d:f}" else str(d)
+    return s.replace(".", ",")
+
+
 def format_dt(value):
     if not value:
         return "—"
+    if hasattr(value, "tzinfo") and value.tzinfo is not None:
+        value = value.astimezone()
     if hasattr(value, "strftime"):
         if hasattr(value, "hour"):
             return value.strftime("%d.%m.%Y %H:%M")
@@ -66,6 +76,7 @@ def create_app():
     app.config["SECRET_KEY"] = "cinema-dev-secret-key-change-in-prod"
 
     app.jinja_env.filters["money"] = format_money
+    app.jinja_env.filters["number_ru"] = format_number_ru
     app.jinja_env.filters["dt"] = format_dt
     app.jinja_env.filters["time5"] = format_time
     app.jinja_env.filters["status_class"] = status_class

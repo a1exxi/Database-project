@@ -28,8 +28,8 @@ INSERT INTO discount_categories (name, percent, requires_document) VALUES
     ('Ветеран боевых действий', 50.00, TRUE);
 
 INSERT INTO clients (last_name, first_name, middle_name, birth_date, phone, email, loyalty_card, password_hash, discount_category_id, discount_status, document_type, document_number, discount_valid_until) VALUES
-    ('Алексеев', 'Илья', 'Сергеевич', '2004-04-18', '+7 922 100-10-10', 'alekseev@example.com', 'CL-100001', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', 3, 'подтверждена', 'Студенческий билет', 'СТ-2024-0451', CURRENT_DATE + 180),
-    ('Костылев', 'Георгий', 'Андреевич', '2004-09-02', '+7 922 200-20-20', 'kostylev@example.com', 'CL-100002', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', NULL, 'нет', NULL, NULL, NULL),
+    ('Алексеев', 'Илья', 'Александрович', '2007-02-19', '+7 922 100-10-10', 'alekseev@example.com', 'CL-100001', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', 3, 'подтверждена', 'Студенческий билет', 'СТ-2024-0451', CURRENT_DATE + 180),
+    ('Костылев', 'Георгий', 'Дмитриевич', '2007-11-05', '+7 922 200-20-20', 'kostylev@example.com', 'CL-100002', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', NULL, 'нет', NULL, NULL, NULL),
     ('Волкова', 'Екатерина', 'Павловна', '1958-12-01', '+7 922 300-30-30', 'volkova@example.com', 'CL-100003', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', 4, 'подтверждена', 'Пенсионное удостоверение', 'ПЕН-884211', CURRENT_DATE + 365),
     ('Лебедев', 'Максим', 'Олегович', '2011-06-15', '+7 922 400-40-40', 'lebedev@example.com', 'CL-100004', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', 2, 'подтверждена', NULL, NULL, CURRENT_DATE + 5),
     ('Зайцева', 'Алина', 'Романовна', '2018-02-20', '+7 922 500-50-50', 'zaitseva@example.com', 'CL-100005', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQyCMtdnsUgknpC.NbY7f.9i', NULL, 'нет', NULL, NULL, NULL),
@@ -104,22 +104,46 @@ INSERT INTO bar_products (name, category, price, stock, is_active) VALUES
     ('Вода газированная 0,5 л', 'Напитки', 120.00, 100, TRUE),
     ('Капучино 300 мл', 'Напитки', 220.00, 30, FALSE);
 
--- Сеансы за вчера, сегодня и ближайшие дни
-INSERT INTO sessions (movie_id, hall_id, format_id, session_date, start_time, end_time, base_price, status) VALUES
-    (1, 1, 3, CURRENT_DATE - 1, '12:00', '15:01', 500.00, 'завершён'),
-    (3, 2, 2, CURRENT_DATE - 1, '16:00', '17:49', 350.00, 'завершён'),
-    (1, 1, 3, CURRENT_DATE, '10:00', '13:01', 500.00, 'завершён'),
-    (2, 2, 1, CURRENT_DATE, '11:00', '12:50', 300.00, 'идёт'),
-    (6, 3, 1, CURRENT_DATE, '14:00', '16:13', 600.00, 'запланирован'),
-    (1, 1, 3, CURRENT_DATE, '15:00', '18:01', 500.00, 'запланирован'),
-    (3, 2, 2, CURRENT_DATE, '18:30', '20:19', 350.00, 'запланирован'),
-    (4, 1, 1, CURRENT_DATE, '18:30', '21:45', 450.00, 'запланирован'),
-    (7, 3, 1, CURRENT_DATE, '19:30', '21:53', 550.00, 'запланирован'),
-    (2, 2, 1, CURRENT_DATE + 1, '10:30', '12:20', 300.00, 'запланирован'),
-    (1, 1, 2, CURRENT_DATE + 1, '12:30', '15:31', 400.00, 'запланирован'),
-    (5, 1, 3, CURRENT_DATE + 1, '15:45', '19:12', 450.00, 'запланирован'),
-    (6, 3, 1, CURRENT_DATE + 1, '20:00', '22:13', 600.00, 'запланирован'),
-    (4, 1, 1, CURRENT_DATE + 2, '14:00', '17:15', 450.00, 'запланирован');
+-- Сеансы за вчера, сегодня (относительно текущего времени) и ближайшие дни
+DO $$
+DECLARE
+    v_t1 TIME;
+    v_t2 TIME;
+BEGIN
+    v_t1 := (date_trunc('hour', now() + INTERVAL '75 minutes'))::time;
+    v_t1 := v_t1 + make_interval(mins => (5 - EXTRACT(MINUTE FROM v_t1)::int % 5) % 5);
+    v_t1 := LEAST(v_t1, TIME '20:30');
+
+    INSERT INTO sessions (movie_id, hall_id, format_id, session_date, start_time, end_time, base_price, status) VALUES
+        (1, 1, 3, CURRENT_DATE - 1, '12:00', '15:01', 500.00, 'завершён'),
+        (3, 2, 2, CURRENT_DATE - 1, '16:00', '17:49', 350.00, 'завершён');
+
+    IF now()::time > TIME '13:30' THEN
+        INSERT INTO sessions (movie_id, hall_id, format_id, session_date, start_time, end_time, base_price, status) VALUES
+            (1, 1, 3, CURRENT_DATE, '10:00', '13:01', 500.00, 'завершён');
+    END IF;
+
+    IF now()::time <= TIME '19:30' THEN
+        INSERT INTO sessions (movie_id, hall_id, format_id, session_date, start_time, end_time, base_price, status) VALUES
+            (1, 1, 3, CURRENT_DATE, v_t1, (v_t1 + INTERVAL '181 minutes')::time, 500.00, 'запланирован'),
+            (2, 2, 1, CURRENT_DATE, v_t1, (v_t1 + INTERVAL '110 minutes')::time, 300.00, 'запланирован'),
+            (6, 3, 1, CURRENT_DATE, v_t1, (v_t1 + INTERVAL '133 minutes')::time, 600.00, 'запланирован');
+
+        v_t2 := (v_t1 + INTERVAL '2 hours 45 minutes')::time;
+        IF v_t2 <= TIME '21:30' AND v_t2 > v_t1 THEN
+            INSERT INTO sessions (movie_id, hall_id, format_id, session_date, start_time, end_time, base_price, status) VALUES
+                (7, 3, 1, CURRENT_DATE, v_t2, (v_t2 + INTERVAL '143 minutes')::time, 550.00, 'запланирован');
+        END IF;
+    END IF;
+
+    INSERT INTO sessions (movie_id, hall_id, format_id, session_date, start_time, end_time, base_price, status) VALUES
+        (2, 2, 1, CURRENT_DATE + 1, '10:30', '12:20', 300.00, 'запланирован'),
+        (1, 1, 2, CURRENT_DATE + 1, '12:30', '15:31', 400.00, 'запланирован'),
+        (5, 1, 3, CURRENT_DATE + 1, '15:45', '19:12', 450.00, 'запланирован'),
+        (7, 3, 1, CURRENT_DATE + 1, '18:00', '20:23', 550.00, 'запланирован'),
+        (6, 3, 1, CURRENT_DATE + 1, '20:45', '22:58', 600.00, 'запланирован'),
+        (4, 1, 1, CURRENT_DATE + 2, '14:00', '17:15', 450.00, 'запланирован');
+END $$;
 
 -- Продажа через хранимую процедуру (Транзакция Т1)
 DO $$
@@ -131,18 +155,21 @@ DECLARE
     v_seats INTEGER[];
     v_code VARCHAR(64);
 BEGIN
-    SELECT id INTO v_s1 FROM sessions WHERE session_date = CURRENT_DATE AND start_time = '15:00';
+    SELECT id INTO v_s1 FROM sessions WHERE session_date = CURRENT_DATE AND status = 'запланирован' ORDER BY start_time LIMIT 1;
+    IF v_s1 IS NULL THEN
+        SELECT id INTO v_s1 FROM sessions WHERE session_date = CURRENT_DATE + 1 AND movie_id = 1 ORDER BY start_time LIMIT 1;
+    END IF;
     SELECT id INTO v_s2 FROM sessions WHERE session_date = CURRENT_DATE + 1 AND start_time = '12:30';
     SELECT id INTO v_s3 FROM sessions WHERE session_date = CURRENT_DATE - 1 AND start_time = '12:00';
 
     SELECT array_agg(id) INTO v_seats FROM seats
      WHERE hall_id = 1 AND ((row_number = 3 AND seat_number IN (5, 6)));
-    CALL sp_create_paid_order('ORD-20261219-001', 'касса', 1, 3, v_s1,
+    CALL sp_create_paid_order('ORD-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-001', 'касса', 1, 3, v_s1,
         v_seats, 'карта', '4276 1234 5678 9012', v_order);
 
     SELECT array_agg(id) INTO v_seats FROM seats
      WHERE hall_id = 1 AND row_number = 5 AND seat_number IN (1, 2, 3);
-    CALL sp_create_paid_order('ORD-20261219-002', 'сайт', 2, NULL, v_s2,
+    CALL sp_create_paid_order('ORD-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-002', 'сайт', 2, NULL, v_s2,
         v_seats, 'СБП', NULL, v_order);
 
     INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES
@@ -153,7 +180,7 @@ BEGIN
     SELECT array_agg(id) INTO v_seats FROM seats
      WHERE hall_id = 1 AND row_number = 1 AND seat_number IN (1, 2);
     INSERT INTO orders (order_number, created_at, channel, status, total_gross, total_discount, total_net, client_id, employee_id)
-    VALUES ('ORD-20261218-001', (CURRENT_DATE - 1) + TIME '11:40', 'касса', 'выполнен', 1300.00, 0.00, 1300.00, 3, 3)
+    VALUES ('ORD-' || to_char(CURRENT_DATE - 1, 'YYYYMMDD') || '-001', (CURRENT_DATE - 1) + TIME '11:40', 'касса', 'выполнен', 1300.00, 0.00, 1300.00, 3, 3)
     RETURNING id INTO v_order;
     INSERT INTO tickets (ticket_code, order_id, session_id, seat_id, price_gross, discount_amount, status, entered_at)
     SELECT 'BK-20261218-' || unnest(v_seats), v_order, v_s3, unnest(v_seats), 650.00, 0.00, 'использован', (CURRENT_DATE - 1) + TIME '11:52';
@@ -162,7 +189,7 @@ BEGIN
 
     SELECT array_agg(id) INTO v_seats FROM seats
      WHERE hall_id = 1 AND row_number = 2 AND seat_number = 4;
-    CALL sp_create_paid_order('ORD-20261219-003', 'касса', 4, 3, v_s1,
+    CALL sp_create_paid_order('ORD-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-003', 'касса', 4, 3, v_s2,
         v_seats, 'карта', '5559 8765 4321 0001', v_order);
 
     SELECT ticket_code INTO v_code FROM tickets WHERE order_id = v_order LIMIT 1;
@@ -171,13 +198,14 @@ END $$;
 
 -- Заказ в ожидании оплаты (удержание мест на 15 минут)
 INSERT INTO orders (order_number, channel, status, total_gross, total_discount, total_net, client_id, hold_expires_at)
-SELECT 'ORD-20261219-HOLD', 'приложение', 'создан', 0, 0, 0, 2, now() + INTERVAL '15 minutes';
+SELECT 'ORD-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-HOLD', 'приложение', 'создан', 0, 0, 0, 2, now() + INTERVAL '15 minutes';
 
 INSERT INTO tickets (ticket_code, order_id, session_id, seat_id, price_gross, discount_amount, status)
 SELECT 'BK-HOLD-001', o.id, s.id,
        (SELECT id FROM seats WHERE hall_id = 1 AND row_number = 6 AND seat_number = 10),
        800.00, 0.00, 'удержан'
 FROM orders o, sessions s
-WHERE o.order_number = 'ORD-20261219-HOLD' AND s.session_date = CURRENT_DATE + 1 AND s.start_time = '15:45';
+WHERE o.order_number = 'ORD-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-HOLD'
+  AND s.session_date = CURRENT_DATE + 1 AND s.start_time = '15:45';
 
 UPDATE tickets SET ticket_code = 'BK-HOLD-' || id WHERE ticket_code = 'BK-HOLD-001';

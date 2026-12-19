@@ -36,7 +36,11 @@
                                 {{ 'Да' if val else 'Нет' }}
                             {% elif col.raw == 'status' or col.raw == 'discount_status' or col.raw == 'operation' %}
                                 <span class="badge {{ val|status_class }}">{{ val }}</span>
-                            {% elif col.kind == 'decimal' or col.raw in ('salary', 'price', 'amount', 'total_net', 'total_gross', 'total_discount', 'unit_price', 'base_price', 'price_gross', 'discount_amount', 'price_surcharge') %}
+                            {% elif col.unit == 'percent' %}
+                                {{ val|number_ru }} %
+                            {% elif col.unit == 'coeff' %}
+                                {{ val|number_ru }}
+                            {% elif col.unit == 'money' or col.kind == 'decimal' %}
                                 {{ val|money }}
                             {% elif col.kind == 'date' or col.raw in ('session_date', 'birth_date', 'hired_on', 'rental_start', 'rental_end', 'discount_valid_until') %}
                                 {{ val|dt }}

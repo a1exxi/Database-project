@@ -22,6 +22,9 @@ def main():
             ("08_reports.png", "/reports", 700),
             ("10_tickets_list.png", "/tickets/", 500),
             ("11_audit_log.png", "/audit_log/", 500),
+            ("12_discounts_list.png", "/discount_categories/", 500),
+            ("13_seat_categories.png", "/seat_categories/", 500),
+            ("14_clients_list.png", "/clients/", 500),
         ]
         for filename, url, wait in shots:
             page.goto(BASE + url, wait_until="domcontentloaded")
@@ -29,8 +32,16 @@ def main():
             page.screenshot(path=os.path.join(OUT_DIR, filename), full_page=False)
             print("Saved", filename)
 
-        # Схема зала с выбранными местами (сеанс 6: Дюна сегодня в 15:00)
-        page.goto(BASE + "/sessions/6/sale", wait_until="domcontentloaded")
+        # Схема зала с выбранными местами (ближайший сеанс из БД)
+        import sys
+        sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+        from app.db import fetch_one
+        next_session = fetch_one("""
+            SELECT s.id FROM sessions s
+            WHERE (s.session_date + s.start_time) > now() AND s.status = 'запланирован'
+            ORDER BY s.session_date, s.start_time LIMIT 1
+        """)
+        page.goto(BASE + f"/sessions/{next_session['id']}/sale", wait_until="domcontentloaded")
         page.wait_for_timeout(500)
         free = page.locator(".seat:not(:disabled)")
         if free.count() >= 3:

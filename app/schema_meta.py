@@ -1,4 +1,4 @@
-def f(name, label, kind="text", required=True, options=None, fk=None, default=None, list_col=True, placeholder=None):
+def f(name, label, kind="text", required=True, options=None, fk=None, default=None, list_col=True, placeholder=None, unit=None):
     return {
         "name": name,
         "label": label,
@@ -9,6 +9,7 @@ def f(name, label, kind="text", required=True, options=None, fk=None, default=No
         "default": default,
         "list_col": list_col,
         "placeholder": placeholder,
+        "unit": unit,
     }
 
 
@@ -23,7 +24,7 @@ TABLES = {
         "fields": [
             f("id", "ID", "readonly", required=False, default="авто"),
             f("name", "Наименование", "text"),
-            f("salary", "Оклад, ₽", "decimal"),
+            f("salary", "Оклад, ₽", "decimal", unit="money"),
         ],
     },
     "employees": {
@@ -57,7 +58,7 @@ TABLES = {
         "fields": [
             f("id", "ID", "readonly", required=False, default="авто"),
             f("name", "Наименование", "text"),
-            f("percent", "Процент скидки, %", "decimal"),
+            f("percent", "Процент скидки, %", "decimal", unit="percent"),
             f("requires_document", "Нужен документ", "bool", required=False, default=False),
         ],
     },
@@ -109,7 +110,7 @@ TABLES = {
             f("id", "ID", "readonly", required=False, default="авто"),
             f("title", "Название", "text"),
             f("original_title", "Оригинальное название", "text", required=False),
-            f("release_year", "Год выпуска", "int"),
+            f("release_year", "Год выпуска", "int", unit="year"),
             f("country", "Страна", "text"),
             f("director", "Режиссёр", "text"),
             f("duration_min", "Длительность, мин", "int"),
@@ -143,7 +144,7 @@ TABLES = {
         "fields": [
             f("id", "ID", "readonly", required=False, default="авто"),
             f("name", "Наименование", "text"),
-            f("price_surcharge", "Надбавка к цене, ₽", "decimal", default="0"),
+            f("price_surcharge", "Надбавка к цене, ₽", "decimal", default="0", unit="money"),
         ],
     },
     "halls": {
@@ -170,7 +171,7 @@ TABLES = {
         "fields": [
             f("id", "ID", "readonly", required=False, default="авто"),
             f("name", "Наименование", "text"),
-            f("price_coefficient", "Ценовой коэффициент", "decimal"),
+            f("price_coefficient", "Ценовой коэффициент", "decimal", unit="coeff"),
         ],
     },
     "seats": {
@@ -203,7 +204,7 @@ TABLES = {
             f("session_date", "Дата сеанса", "date"),
             f("start_time", "Время начала", "time"),
             f("end_time", "Время окончания", "time"),
-            f("base_price", "Базовая цена, ₽", "decimal"),
+            f("base_price", "Базовая цена, ₽", "decimal", unit="money"),
             f("status", "Статус", "select", options=["запланирован", "идёт", "завершён", "отменён"], default="запланирован"),
         ],
     },
@@ -220,9 +221,9 @@ TABLES = {
             f("created_at", "Дата и время оформления", "datetime", required=False, default="now()"),
             f("channel", "Канал продажи", "select", options=["касса", "сайт", "приложение"]),
             f("status", "Статус", "select", options=["создан", "оплачен", "выполнен", "отменён", "возвращён"], default="создан"),
-            f("total_gross", "Сумма без скидки, ₽", "decimal", default="0"),
-            f("total_discount", "Сумма скидки, ₽", "decimal", default="0"),
-            f("total_net", "Итого к оплате, ₽", "decimal", default="0"),
+            f("total_gross", "Сумма без скидки, ₽", "decimal", default="0", unit="money"),
+            f("total_discount", "Сумма скидки, ₽", "decimal", default="0", unit="money"),
+            f("total_net", "Итого к оплате, ₽", "decimal", default="0", unit="money"),
             f("client_id", "Клиент", "fk", fk="clients", required=False),
             f("employee_id", "Кассир", "fk", fk="employees", required=False),
             f("hold_expires_at", "Удержание мест до", "datetime", required=False, default=None),
@@ -241,8 +242,8 @@ TABLES = {
             f("order_id", "Заказ", "fk", fk="orders"),
             f("session_id", "Сеанс", "fk", fk="sessions"),
             f("seat_id", "Место", "fk", fk="seats"),
-            f("price_gross", "Цена без скидки, ₽", "decimal"),
-            f("discount_amount", "Скидка, ₽", "decimal", default="0"),
+            f("price_gross", "Цена без скидки, ₽", "decimal", unit="money"),
+            f("discount_amount", "Скидка, ₽", "decimal", default="0", unit="money"),
             f("status", "Статус", "select", options=["удержан", "продан", "использован", "истёк", "возвращён"], default="продан"),
             f("entered_at", "Время прохода", "datetime", required=False, default=None),
             f("eais_sent_at", "Передан в ЕАИС", "datetime", required=False, default=None),
@@ -259,7 +260,7 @@ TABLES = {
             f("id", "ID", "readonly", required=False, default="авто"),
             f("name", "Наименование", "text"),
             f("category", "Категория", "text"),
-            f("price", "Цена, ₽", "decimal"),
+            f("price", "Цена, ₽", "decimal", unit="money"),
             f("stock", "Остаток, шт.", "int", default="0"),
             f("is_active", "В продаже", "bool", required=False, default=True),
         ],
@@ -276,7 +277,7 @@ TABLES = {
             f("order_id", "Заказ", "fk", fk="orders"),
             f("product_id", "Товар бара", "fk", fk="bar_products"),
             f("quantity", "Количество", "int", default="1"),
-            f("unit_price", "Цена за единицу, ₽", "decimal"),
+            f("unit_price", "Цена за единицу, ₽", "decimal", unit="money"),
         ],
     },
     "payments": {
@@ -290,7 +291,7 @@ TABLES = {
             f("id", "ID", "readonly", required=False, default="авто"),
             f("order_id", "Заказ", "fk", fk="orders"),
             f("paid_at", "Дата и время", "datetime", required=False, default="now()"),
-            f("amount", "Сумма, ₽", "decimal"),
+            f("amount", "Сумма, ₽", "decimal", unit="money"),
             f("method", "Способ оплаты", "select", options=["карта", "наличные", "СБП"]),
             f("operation", "Тип операции", "select", options=["оплата", "возврат"], default="оплата"),
             f("status", "Статус", "select", options=["успешно", "в обработке", "отклонён"], default="успешно"),
