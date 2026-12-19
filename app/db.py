@@ -16,6 +16,7 @@ pool = ConnectionPool(
     min_size=1,
     max_size=10,
     kwargs={"row_factory": dict_row, "autocommit": False},
+    check=ConnectionPool.check_connection,
     open=False,
 )
 
